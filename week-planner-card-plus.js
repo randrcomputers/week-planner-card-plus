@@ -2,7 +2,7 @@
    Prevents: Failed to execute 'define' ... name 'week-planner-card-plus' has already been used
    This can happen if the same JS is loaded twice (different URL, cache-busted params, or both YAML+UI resources).
 */
-console.info("[week-planner-card-plus] loaded patched build 2026-10-16 (v2.0.18 schedule render fix)");
+console.info("[week-planner-card-plus] loaded patched build 2026-12-08 (v2.0.19 editor labels fix)");
 (()=>{try{
   const ce = globalThis.customElements;
   if(!ce||!ce.define||!ce.get) return;
@@ -2003,7 +2003,8 @@ _rnrRenderEditDialog(){
                     ></ha-control-select>
                 </div>
                 `:W`` }
-                <ha-formfield label="${window.__wpc_i18n_t(this,"All day")}">
+                <label class="wpcp-bool-field" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;cursor:pointer;">
+                    <span>${window.__wpc_i18n_t(this,"All day")}</span>
                     <ha-switch
                         .checked="${d.all_day??false}"
                         @change="${(e)=>{
@@ -2018,7 +2019,7 @@ _rnrRenderEditDialog(){
                             this._rnrEditSetField("all_day", checked);
                         }}"
                     ></ha-switch>
-                </ha-formfield>
+                </label>
 
                 <div class="rnr-edit-desc-block">
                     <label class="rnr-edit-label rnr-edit-desc-label">${window.__wpc_i18n_t(this,"Title")}</label>
@@ -2310,15 +2311,28 @@ _closeDialog(){this._currentEventDetails=null,this._rnrEditOpen=!1,this._rnrEdit
                         ${this.addBooleanField("defaultAllDay","Default All day in Add dialog",!1)}
                     `)}
             </div>
-        `:W``}addTextField(e,t,n,i){return W`
+        `:W``}addTextField(e,t,n,i){const o=window.__wpc_i18n_t(this,(t??e));return"number"===n?W`
+            <label class="wpcp-number-field" style="display:flex;flex-direction:column;gap:4px;margin:8px 0;">
+                <span style="font-size:.9em;opacity:.85;">${o}</span>
+                <input
+                    class="wpcp-number-input"
+                    name="${e}"
+                    type="number"
+                    .value="${this.getConfigValue(e,i)}"
+                    @input="${this._valueChanged}"
+                    @change="${this._valueChanged}"
+                    style="box-sizing:border-box;width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--divider-color,rgba(0,0,0,.2));background:var(--input-fill-color,var(--mdc-text-field-fill-color,var(--secondary-background-color,#fff)));color:var(--primary-text-color);font:inherit;"
+                />
+            </label>
+        `:W`
             <ha-textfield
                 name="${e}"
-                label="${window.__wpc_i18n_t(this,(t??e))}"
+                label="${o}"
                 type="${n??"text"}"
                 value="${this.getConfigValue(e,i)}"
                 @keyup="${this._valueChanged}"
                 @change="${this._valueChanged}"
-            />
+            ></ha-textfield>
         `}addEntityPickerField(e,t,n,i){return W`
             <ha-entity-picker
                 .hass="${this.hass}"
@@ -2352,16 +2366,15 @@ _closeDialog(){this._currentEventDetails=null,this._rnrEditOpen=!1,this._rnrEdit
                     `)}
             </ha-select>
         `}addBooleanField(e,t,n){return W`
-            <ha-formfield
-                label="${window.__wpc_i18n_t(this,(t??e))}"
-            >
+            <label class="wpcp-bool-field" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;cursor:pointer;">
+                <span>${window.__wpc_i18n_t(this,(t??e))}</span>
                 <ha-switch
                     name="${e}"
                     .checked="${this.getConfigValue(e,n)}"
                     value="true"
                     @change="${this._valueChanged}"
-                />
-            </ha-formfield>
+                ></ha-switch>
+            </label>
         `}addExpansionPanel(e,t,n){return W`
             <ha-expansion-panel
                 header="${e}"
