@@ -1,6 +1,6 @@
 # Week Planner Card Plus
 
-**Current release: v2.0.19**
+**Current release: v2.0.20**
 
 **Week Planner Card Plus** is a fork of the excellent **Week Planner Card** by FamousWolf, with extra features aimed at a **Skylight-style family calendar dashboard**.  
 This “Plus” version adds UI behavior needed for our Skylight dashboard setup (for example: a working **Add button** + **hash-based popup routing** fixes), and it can be used with both **cloud calendars** (Google / CalDAV / etc.) and **Local Calendar (.ics)**.
@@ -38,6 +38,10 @@ For Local Calendar `.ics` add/edit/delete support, it’s designed to pair nicel
 ---
 
 ## Recent updates (December 2026)
+
+### v2.0.20 — Visual editor text fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15))
+
+Follow-up: plain text editor fields (e.g. **Texts**, **Days**, date/time formats) were still blank because they used `ha-textfield`. All `addTextField()` inputs now use native `<input>` with a visible label. Thanks again [@bjammin](https://github.com/bjammin).
 
 ### v2.0.19 — Visual editor labels on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15))
 
@@ -193,6 +197,7 @@ If a gap is still reported, check whether **Hide days without events** is enable
 
 | Version | Notes |
 |---------|--------|
+| 2.0.20 | Visual editor: restore plain text fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15)) |
 | 2.0.19 | Visual editor: restore boolean labels + number fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15)) |
 | 2.0.18 | Schedule view empty event list ([#13](https://github.com/randrcomputers/week-planner-card-plus/issues/13)) |
 | 2.0.17 | Per-calendar `write_calendar` for merged chips ([#12](https://github.com/randrcomputers/week-planner-card-plus/issues/12)) |
@@ -216,7 +221,7 @@ If a gap is still reported, check whether **Hide days without events** is enable
 ## Credits
 
 - **[@FamousWolf](https://github.com/FamousWolf)** — original [Week Planner Card](https://github.com/FamousWolf/week-planner-card)
-- **[@bjammin](https://github.com/bjammin)** — [#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15): visual editor missing toggle labels on HA 2026.11 (v2.0.19)
+- **[@bjammin](https://github.com/bjammin)** — [#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15): visual editor missing labels/fields on HA 2026.11 (v2.0.19–v2.0.20)
 - **[@enieuwy](https://github.com/enieuwy)** — [PR #6](https://github.com/randrcomputers/week-planner-card-plus/pull/6): Local Calendar native WS update + series-safe recurring edits/deletes (v2.0.11)
 - **[@pete-malibu](https://github.com/pete-malibu)** — [#7](https://github.com/randrcomputers/week-planner-card-plus/issues/7): `soonTime` / `soon` event class idea (v2.0.12)
 - **[@treiners](https://github.com/treiners)** — [#5](https://github.com/randrcomputers/week-planner-card-plus/issues/5): timeline `startHour` / `endHour` (v2.0.12)
