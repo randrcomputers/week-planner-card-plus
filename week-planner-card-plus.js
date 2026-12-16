@@ -884,7 +884,7 @@ customElements.define("week-planner-card-plus",class extends es{static styles=i8
                         `:""}
                 </div>
                 <div class="rnr-actions">
-                    ${this._rnrEventActionEntity() && this._rnrCalendarSupportsFeature(this._rnrEventActionEntity(), 4) ? W`
+                    ${this._rnrEventActionEntity() && (this._rnrCalendarSupportsFeature(this._rnrEventActionEntity(), 4) || this._rnrCanEditByReplace(this._rnrEventActionEntity())) ? W`
                     <ha-button @click="${this._rnrOpenEditDialog}">
                         <ha-icon icon="mdi:pencil"></ha-icon>
                         ${window.__wpc_i18n_t(this,"Edit")}
@@ -1176,6 +1176,14 @@ _rnrCalendarSupportsFeature(entityId, bit){
     if(f===null) return !0;
     return (f & bit) !== 0;
 }
+/** Opt-in (editByReplace: true): for calendars with CREATE+DELETE but no UPDATE_EVENT (e.g. Google in HA),
+ *  Edit saves by creating the changed event and then deleting the original. */
+_rnrCanEditByReplace(entityId){
+    if(!this._config || !this._config.editByReplace) return !1;
+    const f=this._rnrCalendarSupportedFeatures(entityId);
+    if(f===null) return !1;
+    return (f & 4)===0 && (f & 1)!==0 && (f & 2)!==0;
+}
 _rnrAnyCalendarSupportsFeature(bit){
     const cals=this._calendars||[];
     if(!cals.length) return this._rnrCalendarSupportsFeature(null, bit);
@@ -1224,7 +1232,7 @@ _rnrOpenEditDialog(){
     if(!firstCal && this._calendars&&this._calendars.length){ firstCal=this._calendars[0].entity; }
 
     // Google (and some others) expose CREATE+DELETE but not UPDATE_EVENT — don't open a doomed edit dialog.
-    if(firstCal && !this._rnrCalendarSupportsFeature(firstCal, 4)){
+    if(firstCal && !this._rnrCalendarSupportsFeature(firstCal, 4) && !this._rnrCanEditByReplace(firstCal)){
         alert(window.__wpc_i18n_t(this, "This calendar does not support editing events from Home Assistant (no UPDATE_EVENT). You can still add or delete if those are supported."));
         return;
     }
@@ -1239,7 +1247,7 @@ _rnrOpenEditDialog(){
     // Optional warning: Google calendars are often deletable but may not be editable from HA dashboards.
     // IMPORTANT: Do NOT warn for Local (.ics) calendars.
     // Use entity-registry platform to avoid brittle heuristics.
-    if(firstCal){ this._rnrMaybeWarnGoogleEdit(firstCal); }
+    if(firstCal && !this._rnrCanEditByReplace(firstCal)){ this._rnrMaybeWarnGoogleEdit(firstCal); }
         const rruleRaw = e.rrule || e.recurrenceRule || e.recurrence_rule || (e.recurrence && (e.recurrence.rrule||e.recurrence.rule)) || null;
     const rruleParsed = this._rnrParseRRuleString(rruleRaw);
     const repeatFields=this._rnrRepeatFieldsFromParsed(rruleParsed);
@@ -1700,6 +1708,45 @@ async _rnrSaveEdit(){
         }else{
             payload.rrule = null;
             payload.recurrence_rule = null;
+        }
+
+        // Edit by replace (editByReplace): the calendar can't update events, so create the changed event and then
+        // delete the original. Create first, so a failure never loses the event. Repeating events are refused: a
+        // series can't be recreated faithfully from one occurrence.
+        if(payload.uid && this._rnrCanEditByReplace(oldCal)){
+            if(d._isRecurring){
+                alert(window.__wpc_i18n_t(this, "Repeating events on this calendar can't be edited here. Edit it in the calendar's own app, or delete the series and add it again."));
+                return;
+            }
+            const allDayR = !!d.all_day;
+            const wsEvtR = {summary:(payload.summary ?? "") || ""};
+            if((payload.description ?? "")!=="") wsEvtR.description = payload.description;
+            if((payload.location ?? "")!=="") wsEvtR.location = payload.location;
+            if(allDayR){
+                const sdR=(payload.start||"").slice(0,10);
+                let edR=(payload.end||"").slice(0,10)||sdR;
+                if(edR===sdR){ try{ const dtR=new Date(sdR+"T00:00:00"); dtR.setDate(dtR.getDate()+1); edR=dtR.toISOString().slice(0,10); }catch(_e){} }
+                wsEvtR.dtstart=sdR; wsEvtR.dtend=edR;
+            }else{
+                const pairR=this._rnrNormalizeWsDatePair(payload.start, payload.end);
+                wsEvtR.dtstart=pairR.dtstart; wsEvtR.dtend=pairR.dtend;
+            }
+            const rrR=((payload.rrule||payload.recurrence_rule||"")+"").replace(/^RRULE:/i,"").trim();
+            if(rrR) wsEvtR.rrule=rrR;
+            try{
+                await this.hass.connection.sendMessagePromise({type:"calendar/event/create", entity_id:cal, event:wsEvtR});
+            }catch(e){
+                try{ console.warn("[week-planner-card-plus] edit-by-replace: create failed", e); }catch(_){}
+                alert(window.__wpc_i18n_t(this, "Couldn't save the changed event, so the original was left as it was.") + " " + (e && e.message ? e.message : ""));
+                return;
+            }
+            try{
+                await this.hass.connection.sendMessagePromise({type:"calendar/event/delete", entity_id:oldCal, uid:payload.uid});
+            }catch(e){
+                try{ console.warn("[week-planner-card-plus] edit-by-replace: delete of the original failed", e); }catch(_){}
+                alert(window.__wpc_i18n_t(this, "The changed event was saved, but the original couldn't be removed. Delete the old one by hand."));
+            }
+            this._rnrCloseEditDialog(); this._closeDialog(); this._updateEvents(); return;
         }
 
         // If we have a UID, do a true update.
