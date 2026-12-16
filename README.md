@@ -418,6 +418,23 @@ For an **existing** recurring series, the pattern editor is disabled (delete + r
 
 ## Options
 
+### Card option: `editByReplace` (edit on calendars without UPDATE_EVENT)
+
+Home Assistant's Google Calendar integration (and some others) can **create** and **delete** events but not **update**
+them, so the card hides **Edit** for those calendars. With `editByReplace: true`, Edit stays available there and **Save**
+creates the changed event first and then deletes the original:
+
+```yaml
+type: custom:week-planner-card-plus
+editByReplace: true
+```
+
+- If creating the new event fails, the original is left untouched; if deleting the original fails, you're told to remove it by hand.
+- Repeating events on such calendars are not edited this way (a series can't be recreated faithfully from one occurrence).
+- The replacement is a new event (new id). On Google it gets the calendar's default notifications; reminders or guests added
+  by hand to the original are not copied.
+- Off by default. Calendars that support UPDATE_EVENT (e.g. Local Calendar) keep editing in place either way.
+
 ### Per-calendar: `write_calendar` (entity id)
 
 Use when `entity` is a **merged / read-only** calendar (e.g. [ha-calendar-merge](https://github.com/superdingo101/ha-calendar-merge)) but Add/Edit/Delete should hit a real writable calendar.
