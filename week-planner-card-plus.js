@@ -2,7 +2,7 @@
    Prevents: Failed to execute 'define' ... name 'week-planner-card-plus' has already been used
    This can happen if the same JS is loaded twice (different URL, cache-busted params, or both YAML+UI resources).
 */
-console.info("[week-planner-card-plus] loaded patched build 2026-12-16 (v2.0.21 showWeekDayText docs/fix)");
+console.info("[week-planner-card-plus] loaded patched build 2026-12-17 (v2.0.22 FAKE edit opt-in)");
 (()=>{try{
   const ce = globalThis.customElements;
   if(!ce||!ce.define||!ce.get) return;
@@ -563,6 +563,10 @@ window.__wpc_i18n_dict = window.__wpc_i18n_dict || {
     "This calendar does not expose an event UID (common with CalDAV). Home Assistant cannot delete this event from the dashboard.": "This calendar does not expose an event UID (common with CalDAV). Home Assistant cannot delete this event from the dashboard.",
     "Title": "Title",
     "Edit": "Edit",
+    "FAKE edit": "FAKE edit",
+    "FAKE edit can't change repeating Google events. Edit in Google Calendar, or delete the series and add it again.": "FAKE edit can't change repeating Google events. Edit in Google Calendar, or delete the series and add it again.",
+    "FAKE edit couldn't create the new event, so the original was left as it was.": "FAKE edit couldn't create the new event, so the original was left as it was.",
+    "FAKE edit saved the new event, but couldn't remove the original. Delete the old one by hand.": "FAKE edit saved the new event, but couldn't remove the original. Delete the old one by hand.",
     "Add": "Add",
     "Delete": "Delete",
     "Close": "Close",
@@ -884,10 +888,10 @@ customElements.define("week-planner-card-plus",class extends es{static styles=i8
                         `:""}
                 </div>
                 <div class="rnr-actions">
-                    ${this._rnrEventActionEntity() && this._rnrCalendarSupportsFeature(this._rnrEventActionEntity(), 4) ? W`
+                    ${this._rnrEventActionEntity() && (this._rnrCalendarSupportsFeature(this._rnrEventActionEntity(), 4) || this._rnrCanFakeEdit(this._rnrEventActionEntity())) ? W`
                     <ha-button @click="${this._rnrOpenEditDialog}">
                         <ha-icon icon="mdi:pencil"></ha-icon>
-                        ${window.__wpc_i18n_t(this,"Edit")}
+                        ${this._rnrCalendarSupportsFeature(this._rnrEventActionEntity(), 4) ? window.__wpc_i18n_t(this,"Edit") : window.__wpc_i18n_t(this,"FAKE edit")}
                     </ha-button>
                     ` : W``}
                     ${this._rnrAnyCalendarSupportsFeature(1) ? W`
@@ -1176,6 +1180,15 @@ _rnrCalendarSupportsFeature(entityId, bit){
     if(f===null) return !0;
     return (f & bit) !== 0;
 }
+/** Opt-in FAKE edit (fakeEdit / editByReplace): calendars with CREATE+DELETE but no UPDATE_EVENT
+ *  (mainly Google in HA). Save creates a new event, then deletes the original — not a true edit. */
+_rnrCanFakeEdit(entityId){
+    const cfg=this._config||{};
+    if(!(cfg.fakeEdit||cfg.editByReplace||cfg.fake_edit)) return !1;
+    const f=this._rnrCalendarSupportedFeatures(entityId);
+    if(f===null) return !1;
+    return (f & 4)===0 && (f & 1)!==0 && (f & 2)!==0;
+}
 _rnrAnyCalendarSupportsFeature(bit){
     const cals=this._calendars||[];
     if(!cals.length) return this._rnrCalendarSupportsFeature(null, bit);
@@ -1223,8 +1236,9 @@ _rnrOpenEditDialog(){
     let firstCal=(e._rnrClickedEntity||e.calendar||e.entity||(e.calendars&&e.calendars.length?e.calendars[0]:null));
     if(!firstCal && this._calendars&&this._calendars.length){ firstCal=this._calendars[0].entity; }
 
-    // Google (and some others) expose CREATE+DELETE but not UPDATE_EVENT — don't open a doomed edit dialog.
-    if(firstCal && !this._rnrCalendarSupportsFeature(firstCal, 4)){
+    // Google (and some others) expose CREATE+DELETE but not UPDATE_EVENT — don't open a doomed edit dialog
+    // unless FAKE edit (create+delete) is explicitly enabled.
+    if(firstCal && !this._rnrCalendarSupportsFeature(firstCal, 4) && !this._rnrCanFakeEdit(firstCal)){
         alert(window.__wpc_i18n_t(this, "This calendar does not support editing events from Home Assistant (no UPDATE_EVENT). You can still add or delete if those are supported."));
         return;
     }
@@ -1237,9 +1251,10 @@ _rnrOpenEditDialog(){
     }
 
     // Optional warning: Google calendars are often deletable but may not be editable from HA dashboards.
+    // Skip when FAKE edit is enabled — Save will create+delete instead of a true update.
     // IMPORTANT: Do NOT warn for Local (.ics) calendars.
     // Use entity-registry platform to avoid brittle heuristics.
-    if(firstCal){ this._rnrMaybeWarnGoogleEdit(firstCal); }
+    if(firstCal && !this._rnrCanFakeEdit(firstCal)){ this._rnrMaybeWarnGoogleEdit(firstCal); }
         const rruleRaw = e.rrule || e.recurrenceRule || e.recurrence_rule || (e.recurrence && (e.recurrence.rrule||e.recurrence.rule)) || null;
     const rruleParsed = this._rnrParseRRuleString(rruleRaw);
     const repeatFields=this._rnrRepeatFieldsFromParsed(rruleParsed);
@@ -1700,6 +1715,45 @@ async _rnrSaveEdit(){
         }else{
             payload.rrule = null;
             payload.recurrence_rule = null;
+        }
+
+        // FAKE edit (fakeEdit / editByReplace): calendar can't UPDATE, so create the changed event then
+        // delete the original. Create first so a failure never loses the event. Not a true edit (new id).
+        // Repeating events are refused — a series can't be recreated faithfully from one occurrence.
+        if(payload.uid && this._rnrCanFakeEdit(oldCal)){
+            if(d._isRecurring){
+                alert(window.__wpc_i18n_t(this, "FAKE edit can't change repeating Google events. Edit in Google Calendar, or delete the series and add it again."));
+                return;
+            }
+            const allDayR = !!d.all_day;
+            const wsEvtR = {summary:(payload.summary ?? "") || ""};
+            if((payload.description ?? "")!=="") wsEvtR.description = payload.description;
+            if((payload.location ?? "")!=="") wsEvtR.location = payload.location;
+            if(allDayR){
+                const sdR=(payload.start||"").slice(0,10);
+                let edR=(payload.end||"").slice(0,10)||sdR;
+                if(edR===sdR){ try{ const dtR=new Date(sdR+"T00:00:00"); dtR.setDate(dtR.getDate()+1); edR=dtR.toISOString().slice(0,10); }catch(_e){} }
+                wsEvtR.dtstart=sdR; wsEvtR.dtend=edR;
+            }else{
+                const pairR=this._rnrNormalizeWsDatePair(payload.start, payload.end);
+                wsEvtR.dtstart=pairR.dtstart; wsEvtR.dtend=pairR.dtend;
+            }
+            const rrR=((payload.rrule||payload.recurrence_rule||"")+"").replace(/^RRULE:/i,"").trim();
+            if(rrR) wsEvtR.rrule=rrR;
+            try{
+                await this.hass.connection.sendMessagePromise({type:"calendar/event/create", entity_id:cal, event:wsEvtR});
+            }catch(e){
+                try{ console.warn("[week-planner-card-plus] FAKE edit: create failed", e); }catch(_){}
+                alert(window.__wpc_i18n_t(this, "FAKE edit couldn't create the new event, so the original was left as it was.") + " " + (e && e.message ? e.message : ""));
+                return;
+            }
+            try{
+                await this.hass.connection.sendMessagePromise({type:"calendar/event/delete", entity_id:oldCal, uid:payload.uid});
+            }catch(e){
+                try{ console.warn("[week-planner-card-plus] FAKE edit: delete of the original failed", e); }catch(_){}
+                alert(window.__wpc_i18n_t(this, "FAKE edit saved the new event, but couldn't remove the original. Delete the old one by hand."));
+            }
+            this._rnrCloseEditDialog(); this._closeDialog(); this._updateEvents(); return;
         }
 
         // If we have a UID, do a true update.
@@ -2309,6 +2363,7 @@ _closeDialog(){this._currentEventDetails=null,this._rnrEditOpen=!1,this._rnrEdit
                         ${this.addBooleanField("tapEmptyDayToAdd","Tap empty day: open HA add event (hash)",!1)}
                         ${this.addBooleanField("clickEmptyDayToAddPlus","Tap empty day: open built-in Add dialog (Plus)",!1)}
                         ${this.addBooleanField("defaultAllDay","Default All day in Add dialog",!1)}
+                        ${this.addBooleanField("fakeEdit","FAKE edit for Google (create + delete; not a true update)",!1)}
                     `)}
             </div>
         `:W``}addTextField(e,t,n,i){const o=window.__wpc_i18n_t(this,(t??e)),l=n??"text";return W`

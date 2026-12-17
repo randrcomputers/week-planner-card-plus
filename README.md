@@ -1,6 +1,6 @@
 # Week Planner Card Plus
 
-**Current release: v2.0.21**
+**Current release: v2.0.22**
 
 **Week Planner Card Plus** is a fork of the excellent **Week Planner Card** by FamousWolf, with extra features aimed at a **Skylight-style family calendar dashboard**.  
 This “Plus” version adds UI behavior needed for our Skylight dashboard setup (for example: a working **Add button** + **hash-based popup routing** fixes), and it can be used with both **cloud calendars** (Google / CalDAV / etc.) and **Local Calendar (.ics)**.
@@ -32,12 +32,25 @@ For Local Calendar `.ics` add/edit/delete support, it’s designed to pair nicel
 - ✅ Schedule/timeline **`startHour` / `endHour`** (fixed or `auto`) to hide empty hours
 - ✅ Timeline **`autoScroll`**, **`dimPastEvents`**, **`showCurrentTimeBoundary`** (all opt-in, default off)
 - ✅ Per-calendar **`write_calendar`** for merged/read-only chips (Add/Edit/Delete go to a writable calendar)
+- ✅ Optional **FAKE edit** for Google calendars (`fakeEdit: true` — create + delete, not a true update)
 - ✅ Optional pairing with **ICS Calendar Tools** as a fallback for Local Calendar `.ics`  
   https://github.com/randrcomputers/ics-calendar-tools
 
 ---
 
 ## Recent updates (December 2026)
+
+### v2.0.22 — Opt-in FAKE edit for Google ([#19](https://github.com/randrcomputers/week-planner-card-plus/pull/19))
+
+Home Assistant’s Google Calendar integration can create/delete but not update events, so the card hides **Edit**. With **`fakeEdit: true`**, those calendars show a **FAKE edit** button: Save creates the changed event, then deletes the original.
+
+- Off by default — existing cards unchanged
+- Only applies when the calendar has CREATE+DELETE and **no** UPDATE_EVENT (Google-style)
+- Local Calendar and other UPDATE-capable calendars keep real in-place edit
+- Recurring events are refused (a series can’t be recreated from one occurrence)
+- New event id; Google default reminders apply; hand-added guests/reminders are not copied
+
+Alias: `editByReplace: true`. Thanks [@brisneylander](https://github.com/brisneylander).
 
 ### v2.0.21 — Document `showWeekDayText` (+ header alias) ([#16](https://github.com/randrcomputers/week-planner-card-plus/issues/16))
 
@@ -208,6 +221,7 @@ If a gap is still reported, check whether **Hide days without events** is enable
 
 | Version | Notes |
 |---------|--------|
+| 2.0.22 | Opt-in **FAKE edit** for Google (`fakeEdit` / create+delete) ([#19](https://github.com/randrcomputers/week-planner-card-plus/pull/19)) |
 | 2.0.21 | Document `showWeekDayText` / `showWeekDayHeader`; keep weekday with `dayFormat` ([#16](https://github.com/randrcomputers/week-planner-card-plus/issues/16)) |
 | 2.0.20 | Visual editor: restore plain text fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15)) |
 | 2.0.19 | Visual editor: restore boolean labels + number fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15)) |
@@ -233,6 +247,7 @@ If a gap is still reported, check whether **Hide days without events** is enable
 ## Credits
 
 - **[@FamousWolf](https://github.com/FamousWolf)** — original [Week Planner Card](https://github.com/FamousWolf/week-planner-card)
+- **[@brisneylander](https://github.com/brisneylander)** — [PR #19](https://github.com/randrcomputers/week-planner-card-plus/pull/19): opt-in FAKE edit (create+delete) for Google calendars (v2.0.22)
 - **[@bjammin](https://github.com/bjammin)** — [#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15) editor fields on HA 2026.11 (v2.0.19–v2.0.20); [#16](https://github.com/randrcomputers/week-planner-card-plus/issues/16) `showWeekDayText` docs (v2.0.21)
 - **[@enieuwy](https://github.com/enieuwy)** — [PR #6](https://github.com/randrcomputers/week-planner-card-plus/pull/6): Local Calendar native WS update + series-safe recurring edits/deletes (v2.0.11)
 - **[@pete-malibu](https://github.com/pete-malibu)** — [#7](https://github.com/randrcomputers/week-planner-card-plus/issues/7): `soonTime` / `soon` event class idea (v2.0.12)
@@ -466,6 +481,24 @@ Default state of the **All day** toggle in the built-in Add/Edit dialog.
 - `false` = All day starts OFF
 
 **Default:** `false`
+
+### `fakeEdit` — FAKE edit for Google (boolean)
+
+Home Assistant’s Google Calendar integration usually supports **create** and **delete**, but **not** true **update**. By default this card hides **Edit** for those calendars (see [#10](https://github.com/randrcomputers/week-planner-card-plus/issues/10) / v2.0.14).
+
+With **`fakeEdit: true`**, calendars that have CREATE+DELETE and **no** UPDATE_EVENT show a **FAKE edit** button. **Save** creates the changed event first, then deletes the original.
+
+```yaml
+type: custom:week-planner-card-plus
+fakeEdit: true
+```
+
+- **Default:** `false` (no change for existing dashboards)
+- Only used when feature bits say CREATE+DELETE without UPDATE (mainly Google)
+- Local Calendar / other UPDATE-capable calendars still do a real in-place edit
+- Recurring events: refused (edit in Google, or delete + re-add)
+- Trade-offs: new event id; Google default reminders; guests / custom reminders on the original are **not** copied
+- Alias: `editByReplace: true`
 
 ### `showWeekDayText` / `showWeekDayHeader` (boolean)
 
