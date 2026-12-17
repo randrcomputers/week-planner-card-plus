@@ -1,6 +1,6 @@
 # Week Planner Card Plus
 
-**Current release: v2.0.20**
+**Current release: v2.0.21**
 
 **Week Planner Card Plus** is a fork of the excellent **Week Planner Card** by FamousWolf, with extra features aimed at a **Skylight-style family calendar dashboard**.  
 This “Plus” version adds UI behavior needed for our Skylight dashboard setup (for example: a working **Add button** + **hash-based popup routing** fixes), and it can be used with both **cloud calendars** (Google / CalDAV / etc.) and **Local Calendar (.ics)**.
@@ -38,6 +38,17 @@ For Local Calendar `.ics` add/edit/delete support, it’s designed to pair nicel
 ---
 
 ## Recent updates (December 2026)
+
+### v2.0.21 — Document `showWeekDayText` (+ header alias) ([#16](https://github.com/randrcomputers/week-planner-card-plus/issues/16))
+
+Clarify weekday header vs per-day labels (behavior matches the shared upstream **code**, not the upstream README wording):
+
+- `showWeekDayText: true` (default) = weekday name on each day, **no** Mon–Sun header row
+- `showWeekDayText: false` = Mon–Sun **header row** when `days` is `month` or ≥ 7
+- Optional clearer alias: `showWeekDayHeader: true` (same as `showWeekDayText: false`)
+- Custom `dayFormat` no longer hides the weekday label when per-day weekday text is enabled
+
+Thanks [@bjammin](https://github.com/bjammin).
 
 ### v2.0.20 — Visual editor text fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15))
 
@@ -197,6 +208,7 @@ If a gap is still reported, check whether **Hide days without events** is enable
 
 | Version | Notes |
 |---------|--------|
+| 2.0.21 | Document `showWeekDayText` / `showWeekDayHeader`; keep weekday with `dayFormat` ([#16](https://github.com/randrcomputers/week-planner-card-plus/issues/16)) |
 | 2.0.20 | Visual editor: restore plain text fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15)) |
 | 2.0.19 | Visual editor: restore boolean labels + number fields on HA 2026.11 ([#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15)) |
 | 2.0.18 | Schedule view empty event list ([#13](https://github.com/randrcomputers/week-planner-card-plus/issues/13)) |
@@ -221,7 +233,7 @@ If a gap is still reported, check whether **Hide days without events** is enable
 ## Credits
 
 - **[@FamousWolf](https://github.com/FamousWolf)** — original [Week Planner Card](https://github.com/FamousWolf/week-planner-card)
-- **[@bjammin](https://github.com/bjammin)** — [#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15): visual editor missing labels/fields on HA 2026.11 (v2.0.19–v2.0.20)
+- **[@bjammin](https://github.com/bjammin)** — [#15](https://github.com/randrcomputers/week-planner-card-plus/issues/15) editor fields on HA 2026.11 (v2.0.19–v2.0.20); [#16](https://github.com/randrcomputers/week-planner-card-plus/issues/16) `showWeekDayText` docs (v2.0.21)
 - **[@enieuwy](https://github.com/enieuwy)** — [PR #6](https://github.com/randrcomputers/week-planner-card-plus/pull/6): Local Calendar native WS update + series-safe recurring edits/deletes (v2.0.11)
 - **[@pete-malibu](https://github.com/pete-malibu)** — [#7](https://github.com/randrcomputers/week-planner-card-plus/issues/7): `soonTime` / `soon` event class idea (v2.0.12)
 - **[@treiners](https://github.com/treiners)** — [#5](https://github.com/randrcomputers/week-planner-card-plus/issues/5): timeline `startHour` / `endHour` (v2.0.12)
@@ -454,6 +466,30 @@ Default state of the **All day** toggle in the built-in Add/Edit dialog.
 - `false` = All day starts OFF
 
 **Default:** `false`
+
+### `showWeekDayText` / `showWeekDayHeader` (boolean)
+
+Controls weekday labels vs the Mon–Sun header row (for `days: month` or `days >= 7`).
+
+| Setting | Result |
+|---------|--------|
+| `showWeekDayText: true` (**default**) | Weekday name on **each day**; **no** header row |
+| `showWeekDayText: false` | Mon–Sun **header row**; no per-day weekday text |
+| `showWeekDayHeader: true` | Alias for header mode (`showWeekDayText: false`) |
+| `showWeekDayHeader: false` | Alias for per-day labels (`showWeekDayText: true`) |
+
+If both are set, **`showWeekDayHeader` wins**.
+
+```yaml
+days: month
+startingDay: monday
+# Header row (Mon–Sun):
+showWeekDayHeader: true
+# or equivalently:
+# showWeekDayText: false
+```
+
+Note: a custom `dayFormat` still replaces the day **number** markup, but weekday labels continue to show when per-day weekday text is enabled.
 
 ### `combineSimilarEvents` (boolean)
 
